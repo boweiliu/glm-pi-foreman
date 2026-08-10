@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>pi-console</title>
+<style>
+  :root {
+    --bg: #14161c;
+    --panel: #1b1e26;
+    --panel-2: #22262f;
+    --line: #2b3038;
+    --fg: #e9e7df;
+    --muted: #9aa0ad;
+    --amber: #f0a24b;
+    --amber-dim: #7a5426;
+    --teal: #5fc7bf;
+    --danger: #e2725b;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, monospace;
+    --ui: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--ui);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* Status ribbon (the signature element) */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 18px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .brand b { color: var(--amber); font-weight: 600; }
+  .ribbon {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .chip {
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .chip .k { color: var(--muted); }
+  select {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--panel);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .state[data-state="WAITING"] .dot { background: var(--teal); }
+  .state[data-state="RUNNING"] .dot { background: var(--amber); animation: pulse 1.1s ease-in-out infinite; }
+  .state[data-state="OFFLINE"] .dot,
+  .state[data-state="STOPPED"] .dot { background: #5a5f6a; }
+  @keyframes pulse { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(240,162,75,.5);} 50% { opacity: .5; box-shadow: 0 0 0 5px rgba(240,162,75,0);} }
+  @media (prefers-reduced-motion: reduce) { .state[data-state="RUNNING"] .dot { animation: none; } }
+
+  /* Transcript */
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 18px 8px;
+  }
+  .log { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .msg { display: grid; grid-template-columns: 62px 1fr; gap: 14px; }
+  .gutter {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 3px;
+    text-align: right;
+    user-select: none;
+  }
+  .msg.user .gutter { color: var(--teal); }
+  .msg.assistant .gutter { color: var(--amber); }
+  .msg.tool .gutter { color: var(--muted); }
+  .bubble {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-left: 2px solid var(--line);
+    padding: 2px 0 2px 14px;
+  }
+  .msg.user .bubble { border-left-color: var(--teal); }
+  .msg.assistant .bubble { border-left-color: var(--amber-dim); }
+  .bubble .meta { display: block; font-size: 10.5px; color: var(--muted); margin-top: 6px; letter-spacing: .04em; }
+  .raw-toggle {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    margin-top: 6px;
+    text-decoration: underline dotted;
+  }
+  .raw-toggle:hover { color: var(--fg); }
+  .raw {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #0f1116;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+    overflow-x: auto;
+  }
+  .empty {
+    max-width: 900px; margin: 40px auto; text-align: center; color: var(--muted);
+    font-family: var(--mono); font-size: 13px; line-height: 1.7;
+  }
+  .empty b { color: var(--fg); }
+
+  /* Composer */
+  footer {
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    padding: 12px 18px 16px;
+  }
+  .composer { max-width: 900px; margin: 0 auto; display: flex; gap: 12px; align-items: flex-end; }
+  textarea {
+    flex: 1;
+    resize: none;
+    min-height: 46px;
+    max-height: 200px;
+    background: var(--panel-2);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  textarea:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: var(--amber); }
+  button.send {
+    font-family: var(--ui);
+    font-weight: 600;
+    font-size: 14px;
+    color: #14161c;
+    background: var(--amber);
+    border: none;
+    border-radius: 8px;
+    padding: 12px 22px;
+    cursor: pointer;
+    height: 46px;
+  }
+  button.send:hover { filter: brightness(1.06); }
+  button.send:disabled { opacity: .5; cursor: not-allowed; }
+  .hint { max-width: 900px; margin: 8px auto 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 92px;
+    background: var(--danger); color: #14161c; font-weight: 600; font-size: 13px;
+    padding: 10px 16px; border-radius: 8px; max-width: 80%;
+    font-family: var(--mono); box-shadow: 0 6px 24px rgba(0,0,0,.4);
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">pi&#8226;<b>console</b></div>
+    <div class="ribbon">
+      <select id="agent" aria-label="Agent"></select>
+      <span class="chip"><span class="k">model</span> <span id="model">&#8212;</span></span>
+      <span class="chip"><span class="k">via</span> <span id="provider">&#8212;</span></span>
+      <span class="state" id="state" data-state="OFFLINE"><span class="dot"></span><span id="stateText">offline</span></span>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="log" id="log"></div>
+    <div class="empty" id="empty" hidden>
+      No messages yet. Send one below to talk to <b id="emptyAgent">the agent</b>.
+    </div>
+  </main>
+
+  <footer>
+    <div class="composer">
+      <textarea id="input" placeholder="Message the agent&#8230;  (Enter to send, Shift+Enter for newline)"></textarea>
+      <button class="send" id="sendBtn">Send</button>
+    </div>
+    <div class="hint" id="hint">Ready.</div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { agent: null, agents: [], lastKey: "", sending: false };
+
+function api(path) { return path.replace(/^\//, "./"); } // proxy-relative
+
+async function loadAgents() {
+  try {
+    const r = await fetch(api("/api/agents"));
+    const data = await r.json();
+    state.agents = data.agents || [];
+    const sel = $("agent");
+    const prev = state.agent;
+    sel.innerHTML = "";
+    if (!state.agents.length) {
+      const o = document.createElement("option");
+      o.textContent = "no pi agents"; o.value = "";
+      sel.appendChild(o);
+      state.agent = null;
+      return;
+    }
+    for (const a of state.agents) {
+      const o = document.createElement("option");
+      o.value = a.name;
+      o.textContent = a.name;
+      sel.appendChild(o);
+    }
+    state.agent = state.agents.some(a => a.name === prev) ? prev
+      : (state.agents.find(a => a.name === "glm-pi")?.name || state.agents[0].name);
+    sel.value = state.agent;
+  } catch (e) { /* keep last known */ }
+}
+
+function currentAgent() { return state.agents.find(a => a.name === state.agent); }
+
+function renderRibbon() {
+  const a = currentAgent();
+  $("model").textContent = a?.model || "GLM-5.2";
+  $("provider").textContent = a?.provider || "huggingface";
+  const st = a?.state || "OFFLINE";
+  const el = $("state");
+  el.dataset.state = st;
+  $("stateText").textContent = st.toLowerCase();
+  $("emptyAgent").textContent = state.agent || "the agent";
+}
+
+function msgKey(events) {
+  return events.length + "|" + (events[events.length-1]?.event_id || "");
+}
+
+function render(events) {
+  const log = $("log");
+  const empty = $("empty");
+  if (!events.length) { log.innerHTML = ""; empty.hidden = false; return; }
+  empty.hidden = true;
+  const atBottom = ($("main").scrollHeight - $("main").scrollTop - $("main").clientHeight) < 80;
+  log.innerHTML = "";
+  for (const ev of events) {
+    const role = ev.role || (ev.type || "").replace("_message","") || "system";
+    const text = ev.text || ev.content || "";
+    if (role === "tool" && !text.trim()) continue;
+    const row = document.createElement("div");
+    row.className = "msg " + role;
+    const g = document.createElement("div");
+    g.className = "gutter";
+    g.textContent = role === "assistant" ? "glm" : role === "user" ? "you" : role;
+    const b = document.createElement("div");
+    b.className = "bubble";
+    b.textContent = text;                     // textContent: never render model output as HTML
+    if (ev.model || ev.timestamp) {
+      const m = document.createElement("span");
+      m.className = "meta";
+      const t = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : "";
+      m.textContent = [ev.model, t].filter(Boolean).join("  ·  ");
+      b.appendChild(m);
+    }
+    const rawBtn = document.createElement("button");
+    rawBtn.className = "raw-toggle";
+    rawBtn.textContent = "raw";
+    const raw = document.createElement("pre");
+    raw.className = "raw"; raw.hidden = true;
+    raw.textContent = JSON.stringify(ev, null, 2);
+    rawBtn.onclick = () => { raw.hidden = !raw.hidden; };
+    b.appendChild(rawBtn); b.appendChild(raw);
+    row.appendChild(g); row.appendChild(b);
+    log.appendChild(row);
+  }
+  if (atBottom) $("main").scrollTop = $("main").scrollHeight;
+}
+
+async function poll() {
+  if (!state.agent) { await loadAgents(); renderRibbon(); return; }
+  try {
+    const r = await fetch(api("/api/transcript?agent=" + encodeURIComponent(state.agent)));
+    const data = await r.json();
+    const events = data.events || [];
+    const key = msgKey(events);
+    if (key !== state.lastKey) { state.lastKey = key; render(events); }
+  } catch (e) { /* transient */ }
+  renderRibbon();
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 5000);
+}
+
+async function send() {
+  const input = $("input");
+  const text = input.value.trim();
+  if (!text || state.sending || !state.agent) return;
+  state.sending = true;
+  $("sendBtn").disabled = true;
+  $("hint").textContent = "Sending to " + state.agent + "…";
+  try {
+    const r = await fetch(api("/api/send"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agent: state.agent, message: text }),
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      toast("Couldn't send: " + (data.error || ("HTTP " + r.status)));
+      $("hint").textContent = "Send failed.";
+    } else {
+      input.value = "";
+      autosize();
+      $("hint").textContent = "Sent. Waiting for the agent…";
+      state.lastKey = "";      // force re-render on next poll
+      setTimeout(poll, 400);
+    }
+  } catch (e) {
+    toast("Couldn't send: " + e.message);
+    $("hint").textContent = "Send failed.";
+  } finally {
+    state.sending = false;
+    $("sendBtn").disabled = false;
+  }
+}
+
+function autosize() {
+  const t = $("input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, 200) + "px";
+}
+
+$("sendBtn").onclick = send;
+$("input").addEventListener("input", autosize);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("agent").addEventListener("change", (e) => {
+  state.agent = e.target.value; state.lastKey = ""; renderRibbon(); poll();
+});
+
+(async function init() {
+  await loadAgents();
+  renderRibbon();
+  await poll();
+  setInterval(poll, 3000);
+  setInterval(loadAgents, 15000);
+})();
+</script>
+</body>
+</html>

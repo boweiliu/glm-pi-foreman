@@ -17,6 +17,7 @@ dependencies = [
     "litellm>=1.88.1",
     "browser",
     "eval-worker",
+    "pi-console",
 ]
 
 [dependency-groups]
@@ -42,6 +43,13 @@ dev = [
     # (which has --with-editable mngr_claude on the system_interface tool
     # install) avoids a cwd-dependent divergence.
     "imbue-mngr-claude",
+    # Registers the `pi-coding` agent type so `uv run mngr create ... pi-coding`
+    # can discover it via entry points in the workspace venv (same rationale as
+    # imbue-mngr-claude above).
+    "imbue-mngr-pi-coding",
+    # Minh's foreman plugin: a web UI to list/drive mngr agents (transcripts,
+    # send, per-agent web terminal). Registers the `mngr foreman` command.
+    "imbue-mngr-foreman",
     # Shared validator that checks mngr CLI argvs against the live mngr command
     # tree; used by the per-feature contract tests (bootstrap's manager_test,
     # launch-task's create_worker_test).
@@ -79,8 +87,11 @@ browser = { workspace = true }
 imbue-common = { path = "system/vendor/mngr/libs/imbue_common", editable = true }
 imbue-mngr = { path = "system/vendor/mngr/libs/mngr", editable = true }
 imbue-mngr-claude = { path = "system/vendor/mngr/libs/mngr_claude", editable = true }
+imbue-mngr-pi-coding = { path = "system/vendor/mngr/libs/mngr_pi_coding", editable = true }
+imbue-mngr-foreman = { path = "system/vendor/mngr/libs/mngr_foreman", editable = true }
 resource-guards = { path = "system/vendor/mngr/libs/resource_guards", editable = true }
 concurrency-group = { path = "system/vendor/mngr/libs/concurrency_group", editable = true }
+pi-console = {workspace = true}
 
 [tool.pytest.ini_options]
 testpaths = ["."]
