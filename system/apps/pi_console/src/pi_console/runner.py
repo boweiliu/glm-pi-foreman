@@ -1,4 +1,4 @@
-"""Chat console to drive mngr pi-coding agents (e.g. glm-pi on GLM-5.2 via HuggingFace).
+"""Chat console to drive mngr pi-coding agents (e.g. glm-pi on GLM-5.2 via OpenRouter).
 
 The built-in workspace UI sends messages through a separate mngr install that
 does not have the ``pi-coding`` plugin, so it cannot deliver to pi agents. This
@@ -75,7 +75,7 @@ def api_agents() -> Response:
                 # These are the config this console was built around; the transcript
                 # carries the authoritative per-message model.
                 "model": "GLM-5.2",
-                "provider": "huggingface",
+                "provider": "openrouter",
             }
         )
     return jsonify({"agents": agents})
