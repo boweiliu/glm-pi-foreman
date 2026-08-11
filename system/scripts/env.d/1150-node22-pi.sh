@@ -4,12 +4,16 @@
 # pi (@earendil-works/pi-coding-agent) requires Node >=22.19 -- on Node 20 it
 # crashes at startup with a cryptic undici `markAsUncloneable` error. This unit
 # installs a pinned Node 22 alongside the system Node (never replacing it, so
-# other workspace tooling keeps Node 20) and installs a `pi` wrapper on
-# /usr/local/bin that execs the pi CLI under Node 22. The mngr_pi_coding plugin
-# npm-installs `@earendil-works/pi-coding-agent` globally when a pi agent is
-# created; the wrapper then resolves the installed CLI. This unit is safe to run
-# before that npm install: it only provisions Node 22 and the wrapper script,
-# both of which are inert until `pi` is invoked.
+# other workspace tooling keeps Node 20), npm-installs the pi CLI under Node 22,
+# and installs a `pi` wrapper on /usr/local/bin that execs that CLI under Node
+# 22.
+#
+# Why this unit installs pi (rather than leaving it to the mngr_pi_coding
+# plugin): the plugin runs `npm install -g` only when no `pi` binary is on PATH,
+# but this unit's wrapper puts `pi` on PATH before any agent is created, so the
+# plugin's install is skipped -- and even if it ran, the system npm is Node 20
+# and pi's engines require Node >=22.19, so the install would fail. Provisioning
+# pi here, with Node 22's own npm, is the reliable path.
 #
 # env.d contract: idempotent with a fast satisfied-check -- NO marker files.
 # The converger re-runs every unit on every boot; a satisfied unit exits 0 in
@@ -23,7 +27,10 @@ readonly REPO_ROOT="${ENV_CONVERGE_WORKSPACE_DIR:-/home/user/workspace}"
 readonly _NODE_VERSION="v22.23.2"
 readonly _NODE_INSTALL_DIR="/opt/node22"
 readonly _PI_WRAPPER="/usr/local/bin/pi"
-# pi is npm-installed globally by the mngr_pi_coding plugin; its CLI lives here.
+# pi's npm package and the CLI entry point it installs under the /usr/local
+# global prefix. The wrapper (below) execs this file under Node 22.
+readonly _PI_NPM_PACKAGE="@earendil-works/pi-coding-agent"
+readonly _NPM_GLOBAL_PREFIX="/usr/local"
 readonly _PI_CLI_JS="/usr/local/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js"
 
 readonly _NODE_X64_URL="https://nodejs.org/dist/${_NODE_VERSION}/node-${_NODE_VERSION}-linux-x64.tar.gz"
@@ -89,28 +96,56 @@ _install_node22() {
     _log "node ${_NODE_VERSION} installed at $_NODE_INSTALL_DIR"
 }
 
+_install_pi_cli() {
+    # Fast satisfied-check: the CLI entry point is present (its version is pinned
+    # only implicitly by npm's latest at first install; a pin bump is a separate
+    # change). A present CLI exits in milliseconds without touching npm.
+    if [ -f "$_PI_CLI_JS" ]; then
+        _log "pi CLI already present at $_PI_CLI_JS, satisfied"
+        return 0
+    fi
+    _log "installing $_PI_NPM_PACKAGE to $_NPM_GLOBAL_PREFIX (via Node 22 npm)"
+    # A global npm install also creates its own /usr/local/bin/pi symlink (whose
+    # shebang would run the CLI under the *default* node, i.e. Node 20, which pi
+    # rejects). Remove any existing pi bin first; _install_pi_wrapper runs right
+    # after and rewrites /usr/local/bin/pi as the Node 22 wrapper.
+    rm -f "$_PI_WRAPPER"
+    if ! "$_NODE_INSTALL_DIR/bin/npm" install -g --prefix "$_NPM_GLOBAL_PREFIX" "$_PI_NPM_PACKAGE" >/dev/null 2>&1; then
+        _log "ERROR: npm install of $_PI_NPM_PACKAGE failed"
+        exit 1
+    fi
+    _log "pi CLI installed at $_PI_CLI_JS"
+}
+
 _install_pi_wrapper() {
     # Fast satisfied-check: the wrapper exists and points at the pinned Node 22.
-    # We rewrite it only if missing or out of date (e.g. the CLI path changed),
-    # so a re-run never clobbers a hand-edited wrapper that already matches.
+    # We rewrite it only if missing or out of date (e.g. the CLI path changed, or
+    # a prior npm install left its own bin symlink here), so a re-run never
+    # clobbers a wrapper that already matches.
     local expected
     expected="#!/bin/sh
 # pi requires Node >=22.19; the system node is 20. Pin node22 for pi only.
 # Created by system/scripts/env.d/1150-node22-pi.sh -- do not edit by hand.
 exec ${_NODE_INSTALL_DIR}/bin/node \"${_PI_CLI_JS}\" \"\$@\"
 "
-    # $(...) strips trailing newlines on both sides, so the comparison is
-    # robust to the heredoc's trailing newline.
-    if [ -f "$_PI_WRAPPER" ] && [ "$(cat "$_PI_WRAPPER")" = "$(printf '%s' "$expected")" ]; then
+    # `-f` (not `-L`) plus reading the content: an npm bin *symlink* fails the
+    # regular-file test and gets replaced. $(...) strips trailing newlines on
+    # both sides, so the comparison is robust to the heredoc's trailing newline.
+    if [ -f "$_PI_WRAPPER" ] && [ ! -L "$_PI_WRAPPER" ] \
+        && [ "$(cat "$_PI_WRAPPER")" = "$(printf '%s' "$expected")" ]; then
         _log "pi wrapper already correct at $_PI_WRAPPER, satisfied"
         return 0
     fi
     _log "writing pi wrapper to $_PI_WRAPPER"
+    # Remove first so we replace an npm symlink rather than writing *through* it
+    # into the CLI file it points at.
+    rm -f "$_PI_WRAPPER"
     printf '%s' "$expected" > "$_PI_WRAPPER"
     chmod 0755 "$_PI_WRAPPER"
     _log "pi wrapper installed"
 }
 
 _install_node22
+_install_pi_cli
 _install_pi_wrapper
 _log "converged"
