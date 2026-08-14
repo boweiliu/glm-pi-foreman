@@ -113,6 +113,7 @@ include:
   - system/scripts/env.d/1150-node22-pi.sh
   - system/scripts/env.d/1160-pi-openrouter-latchkey.sh
   - system/services/openrouter_latchkey_proxy
+  - system/scripts/spawn_glm_pi_agent.sh
   - pyproject.toml
   - system/supervisord.conf
 data_include: []
@@ -210,8 +211,10 @@ new mind. This is the `use-inspiration` skill's template path; in short:
   *trusted* project; user-level (`~/.agents/skills`) and global skills are
   disabled by default. So an agent created `--from` a `/tmp` scratch repo starts
   with **0 skills**, while one created `--from` the workspace loads all of them.
-  Create pi agents from the workspace (the `spawn_glm_pi_agent.sh` script in the
-  build journal does this) if you want the Minds skills loaded.
+  **This snapshot ships `system/scripts/spawn_glm_pi_agent.sh`, which creates
+  the agent `--from` the workspace root** (`--yes --no-ensure-clean`) so the
+  skills preload; use it (or mirror its `--from` flag) when spawning. Creating
+  from a bare/scratch source loads none.
 - **Use `uv run mngr`, not the bare `mngr`.** The `mngr` on PATH does not load
   the `pi_coding` plugin and rejects `pi-coding` as an unknown agent type; only
   `uv run mngr` from the workspace root loads it. This is the most common footgun
@@ -243,7 +246,7 @@ This is distinct from "Adaptation history" below, which is the ADOPTERS' log.
 
 ### v1 (2026-08-10) -- first published: GLM-5.2 pi-coding agent + Foreman web UI + Node 22 auto-provisioning
 
-### v2 (2026-08-14) -- manifest-instruction update; shipped tree now includes the smoother-adoption fixes
+### v2 (2026-08-14) -- manifest-instruction update; shipped tree now includes the smoother-adoption fixes + the skills-preload spawn script
 
 The shipped tree on `main` carries the four `smoother-adoption` adoption fixes
 (env.d unit now installs the pi CLI -- fixes the latent `Cannot find module
@@ -255,10 +258,13 @@ Prerequisites documents the opt-in latchkey path, the recipe's `include` list
 adds the two latchkey paths (`1160-pi-openrouter-latchkey.sh`, the
 `openrouter_latchkey_proxy` service) so the opt-in feature actually ships to
 adopters (its supervisord program is `autostart=false`, so it stays off until
-the adopter opts in), and Holes adds the skills-load-from-worktree gotcha, the
-`uv run mngr` footgun, the GLM-5.2 self-misidentification note, the pi-console
-redundancy, the `mngr list --format json` shape difference, and the `mngr destroy
---force` note.
+the adopter opts in), and the skills-preload fix ships as
+`system/scripts/spawn_glm_pi_agent.sh` (creates the agent `--from` the
+workspace so the Minds skills load -- the fix for the "pi agents have no skills"
+symptom from the build journal). Holes adds the skills-load-from-worktree gotcha
+(now pointing at the shipped script), the `uv run mngr` footgun, the GLM-5.2
+self-misidentification note, the pi-console redundancy, the `mngr list --format
+json` shape difference, and the `mngr destroy --force` note.
 
 ## Adaptation history
 
