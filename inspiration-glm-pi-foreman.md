@@ -111,6 +111,8 @@ include:
   - system/vendor/mngr/libs/mngr_foreman
   - system/apps/pi_console
   - system/scripts/env.d/1150-node22-pi.sh
+  - system/scripts/env.d/1160-pi-openrouter-latchkey.sh
+  - system/services/openrouter_latchkey_proxy
   - pyproject.toml
   - system/supervisord.conf
 data_include: []
@@ -118,6 +120,7 @@ exclude:
   - system/apps/github_repos (the ag-grid repos table -- operator asked to exclude it; its wiring is stripped from pyproject/supervisord)
   - data/ (all workspace data, memories, tickets, secrets)
   - data/.secrets/openrouter.env (the operator's OpenRouter key -- personal secret, adopter provides their own)
+  - data/.secrets/latchkey_gateway.env (the opt-in latchkey gateway creds; adopter provides their own if they enable the latchkey path)
 modification_rules:
   - Remove the github-repos dependency and its workspace source mapping from pyproject.toml
   - Remove the [program:github-repos] supervisord block
@@ -248,10 +251,14 @@ The shipped tree on `main` carries the four `smoother-adoption` adoption fixes
 provider; an opt-in latchkey OpenRouter auth path; and a `SUGGESTIONS.md`
 writeup), plus this `docs/build-journal/` historical record. The manifest is
 updated to match: "How it works" notes the env.d unit installs pi itself,
-Prerequisites documents the opt-in latchkey path, and Holes adds the
-skills-load-from-worktree gotcha, the `uv run mngr` footgun, and the GLM-5.2
-self-misidentification note. No new paths enter the `include` list -- the
-recipe is unchanged; this is a manifest-instruction-only version bump.
+Prerequisites documents the opt-in latchkey path, the recipe's `include` list
+adds the two latchkey paths (`1160-pi-openrouter-latchkey.sh`, the
+`openrouter_latchkey_proxy` service) so the opt-in feature actually ships to
+adopters (its supervisord program is `autostart=false`, so it stays off until
+the adopter opts in), and Holes adds the skills-load-from-worktree gotcha, the
+`uv run mngr` footgun, the GLM-5.2 self-misidentification note, the pi-console
+redundancy, the `mngr list --format json` shape difference, and the `mngr destroy
+--force` note.
 
 ## Adaptation history
 
