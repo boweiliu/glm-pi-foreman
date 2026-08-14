@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/225-glm-pi-foreman-inspiration-and-shallow-clone-fix/session-225.md
+pulled: verbatim
+modifications: none
+---
+
 # Session 225: GLM-5.2 pi + Foreman inspiration, and the shallow-clone publish fix
 
 Date: 2026-08-11

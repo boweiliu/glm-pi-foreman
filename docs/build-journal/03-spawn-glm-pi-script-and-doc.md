@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/222-spawn-glm-pi-agents-script-and-session-doc/session-222.md
+pulled: verbatim
+modifications: none
+---
+
 # Working Session 222 — spawn-glm-pi script & session-doc follow-up
 
 ## 1. Original Ask & Evolution

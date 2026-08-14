@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/213-glm-pi-foreman-mngr-ui/SESSION_SUMMARY.md
+pulled: verbatim
+modifications: none
+---
+
 # Session: Driving a GLM-5.2 "pi" agent through a real mngr web UI
 
 _Date: 2026-08-10_

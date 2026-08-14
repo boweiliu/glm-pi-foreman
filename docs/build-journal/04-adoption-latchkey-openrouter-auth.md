@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/215-glm-pi-foreman-latchkey-openrouter-adoption/session.md
+pulled: verbatim
+modifications: none
+---
+
 # 215 — glm-pi-foreman adoption: GLM-5.2 auth via Latchkey OpenRouter (+ upstream PR)
 
 Date: 2026-08-10

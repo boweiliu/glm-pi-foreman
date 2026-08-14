@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/222-spawn-glm-pi-agents-script-and-session-doc/spawn-glm-pi-agents.md
+pulled: verbatim
+modifications: none
+---
+
 # Spawning glm-pi agents
 
 A **glm-pi agent** is a mngr `pi-coding` agent type running the

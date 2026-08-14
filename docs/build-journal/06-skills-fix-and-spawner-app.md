@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/231-glm-pi-skills-fix-and-spawner-app/session.md
+pulled: verbatim
+modifications: none
+---
+
 # 231 — GLM-pi skills diagnosis, resilient spawner, and a one-button spawner app
 
 Date: 2026-08-12 (continues session 215; same mind, adopted from `glm-pi-foreman`)

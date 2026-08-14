@@ -1,3 +1,10 @@
+---
+source_repo: boweiliu/bowei-thoughts
+source_path: working-sessions/223-glm-pi-foreman-inspiration-missing-skills-diagnosis/session-223.md
+pulled: verbatim
+modifications: none
+---
+
 # Working Session 223 — glm-pi-foreman inspiration: "pi agents have no skills/docs" diagnosis
 
 ## 1. Original Ask & Evolution
