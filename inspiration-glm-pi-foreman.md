@@ -2,7 +2,7 @@
 title: GLM-5.2 pi agent with Foreman web UI
 description: A working GLM-5.2 coding agent running through OpenRouter (no Claude credits) with a web UI to drive it -- Foreman for the live agent dashboard/chat/terminal, pi-console for a lightweight polling chat, with Node 22 auto-provisioned on boot.
 thumbnail: inspiration-glm-pi-foreman.svg
-version: v1
+version: v2
 format: v1
 ---
 
@@ -64,9 +64,15 @@ What each path is and the role it plays:
 - **`system/scripts/env.d/1150-node22-pi.sh`** -- an idempotent env.d unit run at
   every boot by the `env-converge` service. pi requires Node >= 22.19 but the
   template image ships Node 20, so this installs a pinned Node 22 (v22.23.2, with
-  sha256 checksums for linux x64 and arm64) at `/opt/node22` and writes a
-  `/usr/local/bin/pi` wrapper that execs the pi CLI under that Node. It runs a
-  fast satisfied-check and is a no-op once Node 22 is in place.
+  sha256 checksums for linux x64 and arm64) at `/opt/node22`, **installs the pi
+  CLI itself** with Node 22's own npm to the `/usr/local` prefix, and writes a
+  `/usr/local/bin/pi` wrapper that execs the pi CLI under that Node. (v1 only
+  wrote the wrapper and assumed the `mngr_pi_coding` plugin would `npm install`
+  pi -- but the plugin skips when the wrapper is already on PATH, and the system
+  npm is Node 20 which pi's `engines` rejects, so pi was never installed and a
+  fresh adoption crashed at launch with `Cannot find module .../dist/cli.js`.
+  The unit now installs pi directly.) It runs a fast satisfied-check and is a
+  no-op once Node 22 and pi are in place.
 - **`pyproject.toml`** -- the workspace project definition, overlaid on the base
   so it registers the pieces above: the `imbue-mngr-pi-coding` dev dependency +
   editable source (so `uv run mngr create ... pi-coding` discovers the agent type
@@ -100,7 +106,7 @@ block is the durable home of that recipe -- a later update reads it back from
 here.
 
 ```yaml
-version: v1
+version: v2
 include:
   - system/vendor/mngr/libs/mngr_foreman
   - system/apps/pi_console
@@ -126,10 +132,24 @@ requirement, in this machine-readable form (greppable by `requires_`):
 
 - requires_secret: OPENROUTER_API_KEY (an OpenRouter API key, sk-or-..., used by the pi-coding agent to reach z-ai/glm-5.2; pass via --env-file or --pass-env OPENROUTER_API_KEY at agent creation)
 
-There are no latchkey permissions required: OpenRouter is reached directly by pi
-with the adopter's key, not through any connector, so there are no
+There are no latchkey permissions required by default: OpenRouter is reached
+directly by pi with the adopter's key, not through any connector, so there are no
 `requires_permission` lines. The web UIs (Foreman, pi-console) only drive local
 mngr agents and need no external permissions of their own.
+
+**Opt-in alternative -- latchkey OpenRouter auth.** Instead of pasting a raw
+`OPENROUTER_API_KEY`, an adopter can route the pi agent through their **latchkey**
+OpenRouter grant, so no raw key lives in the agent. This is fully gated and off
+by default: it activates only when the adopter creates
+`data/.secrets/latchkey_gateway.env` (the three gateway credential values). When
+absent, the raw-key flow above is unchanged. The pieces ship but start disabled:
+`system/services/openrouter_latchkey_proxy/` (a stdlib relay that strips pi's
+`Authorization` and adds the gateway headers -- needed because pi always sends
+`Authorization` and the gateway rejects a second one), a pi extension that
+repoints the built-in `openrouter` provider at the relay, and
+`system/scripts/env.d/1160-pi-openrouter-latchkey.sh` to install it. Caveat for
+adopters who enable it: model calls then depend on the latchkey gateway being
+reachable (the user's machine; a secondary/cloud gateway may be unconfigured).
 
 The welcome skill (generated with this snapshot) drives the adopter through
 this on first boot: it requests the OpenRouter key, runs the Node 22
@@ -169,9 +189,10 @@ new mind. This is the `use-inspiration` skill's template path; in short:
   HuggingFace via a custom pi extension) must change the `mngr create` arguments;
   nothing auto-detects the choice.
 - **No OpenRouter key ships.** The key is the adopter's own personal secret; the
-  snapshot deliberately contains none. Until one is provided (see Prerequisites),
-  the pi agent cannot reach GLM-5.2. This is a setup requirement, noted here only
-  because it is why a freshly-adopted agent will not run until configured.
+  snapshot deliberately contains none. Until one is provided (see Prerequisites,
+  or the opt-in latchkey path), the pi agent cannot reach GLM-5.2. This is a
+  setup requirement, noted here only because it is why a freshly-adopted agent
+  will not run until configured.
 - **Foreman's chat-transcript view streams via SSE, which the workspace tab proxy
   buffers**, so the live chat view in the Foreman tab may stall (appear to hang)
   behind the tab. The web *terminal* works, and **pi-console is the polling
@@ -181,6 +202,21 @@ new mind. This is the `use-inspiration` skill's template path; in short:
   arm64 only.** On any other platform/architecture the checksum verification will
   not match and provisioning will fail; adapting to a new arch means adding its
   checksum.
+- **pi skills load from the agent's own worktree, gated on project trust.** pi
+  scans `.agents/skills/` from the cwd up to the git root, and only for a
+  *trusted* project; user-level (`~/.agents/skills`) and global skills are
+  disabled by default. So an agent created `--from` a `/tmp` scratch repo starts
+  with **0 skills**, while one created `--from` the workspace loads all of them.
+  Create pi agents from the workspace (the `spawn_glm_pi_agent.sh` script in the
+  build journal does this) if you want the Minds skills loaded.
+- **Use `uv run mngr`, not the bare `mngr`.** The `mngr` on PATH does not load
+  the `pi_coding` plugin and rejects `pi-coding` as an unknown agent type; only
+  `uv run mngr` from the workspace root loads it. This is the most common footgun
+  when spawning agents by hand.
+- **GLM-5.2 may claim to be "Claude, made by Anthropic"** when asked who it is.
+  This is cosmetic -- the pi session JSONL records the authoritative
+  `provider`/`model`, independent of the model's self-description. Do not be
+  fooled by it.
 
 ## Publication history
 
@@ -189,6 +225,19 @@ appends one entry per version (newest last); earlier entries are never rewritten
 This is distinct from "Adaptation history" below, which is the ADOPTERS' log.
 
 ### v1 (2026-08-10) -- first published: GLM-5.2 pi-coding agent + Foreman web UI + Node 22 auto-provisioning
+
+### v2 (2026-08-14) -- manifest-instruction update; shipped tree now includes the smoother-adoption fixes
+
+The shipped tree on `main` carries the four `smoother-adoption` adoption fixes
+(env.d unit now installs the pi CLI -- fixes the latent `Cannot find module
+.../dist/cli.js` crash on fresh adoption; pi-console reports the real `openrouter`
+provider; an opt-in latchkey OpenRouter auth path; and a `SUGGESTIONS.md`
+writeup), plus this `docs/build-journal/` historical record. The manifest is
+updated to match: "How it works" notes the env.d unit installs pi itself,
+Prerequisites documents the opt-in latchkey path, and Holes adds the
+skills-load-from-worktree gotcha, the `uv run mngr` footgun, and the GLM-5.2
+self-misidentification note. No new paths enter the `include` list -- the
+recipe is unchanged; this is a manifest-instruction-only version bump.
 
 ## Adaptation history
 
