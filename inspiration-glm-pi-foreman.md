@@ -217,6 +217,20 @@ new mind. This is the `use-inspiration` skill's template path; in short:
   This is cosmetic -- the pi session JSONL records the authoritative
   `provider`/`model`, independent of the model's self-description. Do not be
   fooled by it.
+- **pi-console overlaps with Foreman.** Foreman already does list + transcript +
+  send + a web terminal, so pi-console (a lighter polling chat) is now largely
+  redundant. It's kept here as the **polling fallback** for the Foreman SSE-stall
+  hole above -- pi-console polls instead of streaming, so it stays responsive
+  behind the tab proxy where Foreman's live view can hang. An adopter who doesn't
+  hit the SSE stall, or who fixes the tab proxy, can drop pi-console entirely.
+- **`mngr list --format json` shape differs by entrypoint** -- it returns
+  `{"agents":[...]}` from one mngr entrypoint and a bare list from another. The
+  pi-console and any hand-rolled scripting against mngr must handle both shapes
+  or they break depending on which mngr binary answered. (The workspace `uv run
+  mngr` is the one that loads the pi-coding plugin; see the `uv run mngr` hole.)
+- **`mngr destroy` needs `--force` for a running agent** and its default prompt
+  is interactive (`[y/N]`), so scripted teardown needs `echo y | ... --force`.
+  Worth knowing if you script spawning/teardown (the build journal's spawner does).
 
 ## Publication history
 
