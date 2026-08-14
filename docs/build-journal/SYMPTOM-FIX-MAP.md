@@ -123,7 +123,7 @@ inspiration repo this file lives in.
 - [F05-1] the env.d unit's "plugin npm-installs pi" assumption was wrong on a fresh machine (invisible at publish time)
   - fix: SHIPPED -- `system/scripts/env.d/1150-node22-pi.sh:11-14` (comment explains why the unit installs pi itself), `:99` `_install_pi_cli()`. This IS the fix for the "no skills/docs" symptom -- the agent never started.
 - [F05-2] the fix existed on `smoother-adoption` but was never shipped
-  - fix: SHIPPED -- the `docs/build-journal` branch (this PR) merges `smoother-adoption` into `main`; see `inspiration-glm-pi-foreman.md:242` (v2 publication-history entry)
+  - fix: SHIPPED -- the `docs/build-journal` branch (this PR) merges `smoother-adoption` into `main`; see `inspiration-glm-pi-foreman.md:249` (v2 publication-history entry)
 - [F05-3] ambiguous symptom language ("no skills" can mean crash or ignore-context)
   - fix: NO SHIPPED FIX -- diagnostic note, not a defect.
 - [F05-F1] publish-time "is it bootable" check for env.d units (future improvement)
